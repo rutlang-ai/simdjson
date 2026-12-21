@@ -28,7 +28,7 @@ simdjson_warn_unused error_code implementation::create_dom_parser_implementation
   size_t max_depth,
   std::unique_ptr<internal::dom_parser_implementation>& dst
 ) const noexcept {
-  dst.reset( new (std::nothrow) SIMDJSON_IMPLEMENTATION::dom_parser_implementation() );
+  dst.reset( simdjson::internal::allocate_object<SIMDJSON_IMPLEMENTATION::dom_parser_implementation>() );
   if (!dst) { return MEMALLOC; }
   if (auto err = dst->set_capacity(capacity))
     return err;

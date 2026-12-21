@@ -47,6 +47,17 @@ namespace internal {
  */
 class dom_parser_implementation {
 public:
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  static void *operator new(size_t bytes, const std::nothrow_t &) noexcept {
+    return simdjson_rut_allocate(bytes, alignof(std::max_align_t));
+  }
+  static void operator delete(void *pointer) noexcept {
+    if (pointer) simdjson_rut_deallocate(pointer);
+  }
+  static void operator delete(void *pointer, const std::nothrow_t &) noexcept {
+    if (pointer) simdjson_rut_deallocate(pointer);
+  }
+#endif
 
   /**
    * @private For internal implementation use
@@ -61,7 +72,12 @@ public:
    * @param len The length of the json document.
    * @return The error code, or SUCCESS if there was no error.
    */
-  simdjson_warn_unused virtual error_code parse(const uint8_t *buf, size_t len, dom::document &doc) noexcept = 0;
+  simdjson_warn_unused virtual error_code parse(const uint8_t *buf, size_t len, dom::document &doc) noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)buf; (void)len; (void)doc; SIMDJSON_SAFECPP_TRAP("pure virtual parse"); }
+#else
+  = 0;
+#endif
 
   /**
    * @private For internal implementation use
@@ -77,7 +93,12 @@ public:
    * @param streaming Whether this is being called by parser::parse_many.
    * @return The error code, or SUCCESS if there was no error.
    */
-  simdjson_warn_unused virtual error_code stage1(const uint8_t *buf, size_t len, stage1_mode streaming) noexcept = 0;
+  simdjson_warn_unused virtual error_code stage1(const uint8_t *buf, size_t len, stage1_mode streaming) noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)buf; (void)len; (void)streaming; SIMDJSON_SAFECPP_TRAP("pure virtual stage1"); }
+#else
+  = 0;
+#endif
 
   /**
    * @private For internal implementation use
@@ -91,7 +112,12 @@ public:
    * @param doc The document to output to.
    * @return The error code, or SUCCESS if there was no error.
    */
-  simdjson_warn_unused virtual error_code stage2(dom::document &doc) noexcept = 0;
+  simdjson_warn_unused virtual error_code stage2(dom::document &doc) noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)doc; SIMDJSON_SAFECPP_TRAP("pure virtual stage2"); }
+#else
+  = 0;
+#endif
 
   /**
    * @private For internal implementation use
@@ -104,7 +130,12 @@ public:
    * @param doc The document to output to.
    * @return The error code, SUCCESS if there was no error, or EMPTY if all documents have been parsed.
    */
-  simdjson_warn_unused virtual error_code stage2_next(dom::document &doc) noexcept = 0;
+  simdjson_warn_unused virtual error_code stage2_next(dom::document &doc) noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)doc; SIMDJSON_SAFECPP_TRAP("pure virtual stage2_next"); }
+#else
+  = 0;
+#endif
 
   /**
    * Unescape a valid UTF-8 string from src to dst, stopping at a final unescaped quote. There
@@ -121,7 +152,12 @@ public:
    * @param allow_replacement whether we allow a replacement character when the UTF-8 contains unmatched surrogate pairs.
    * @return end of the of the written region (exclusive) or nullptr in case of error.
    */
-  simdjson_warn_unused virtual uint8_t *parse_string(const uint8_t *src, uint8_t *dst, bool allow_replacement) const noexcept = 0;
+  simdjson_warn_unused virtual uint8_t *parse_string(const uint8_t *src, uint8_t *dst, bool allow_replacement) const noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)src; (void)dst; (void)allow_replacement; SIMDJSON_SAFECPP_TRAP("pure virtual parse_string"); }
+#else
+  = 0;
+#endif
 
   /**
    * Unescape a NON-valid UTF-8 string from src to dst, stopping at a final unescaped quote. There
@@ -137,7 +173,12 @@ public:
    * @param dst pointer to a destination buffer, it must point a region in memory of sufficient size.
    * @return end of the of the written region (exclusive) or nullptr in case of error.
    */
-  simdjson_warn_unused virtual uint8_t *parse_wobbly_string(const uint8_t *src, uint8_t *dst) const noexcept = 0;
+  simdjson_warn_unused virtual uint8_t *parse_wobbly_string(const uint8_t *src, uint8_t *dst) const noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)src; (void)dst; SIMDJSON_SAFECPP_TRAP("pure virtual parse_wobbly_string"); }
+#else
+  = 0;
+#endif
 
   /**
    * Change the capacity of this parser.
@@ -151,7 +192,12 @@ public:
    * @param max_depth The new max_depth.
    * @return The error code, or SUCCESS if there was no error.
    */
-  virtual error_code set_capacity(size_t capacity) noexcept = 0;
+  virtual error_code set_capacity(size_t capacity) noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)capacity; SIMDJSON_SAFECPP_TRAP("pure virtual set_capacity"); }
+#else
+  = 0;
+#endif
 
   /**
    * Change the max depth of this parser.
@@ -162,7 +208,12 @@ public:
    * @param max_depth The new max_depth.
    * @return The error code, or SUCCESS if there was no error.
    */
-  virtual error_code set_max_depth(size_t max_depth) noexcept = 0;
+  virtual error_code set_max_depth(size_t max_depth) noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)max_depth; SIMDJSON_SAFECPP_TRAP("pure virtual set_max_depth"); }
+#else
+  = 0;
+#endif
 
   /**
    * Deallocate this parser.
@@ -172,7 +223,7 @@ public:
   /** Number of structural indices passed from stage 1 to stage 2 */
   uint32_t n_structural_indexes{0};
   /** Structural indices passed from stage 1 to stage 2 */
-  std::unique_ptr<uint32_t[]> structural_indexes{};
+  simdjson::internal::buffer_ptr<uint32_t> structural_indexes{};
   /** Next structural index to parse */
   uint32_t next_structural_index{0};
 

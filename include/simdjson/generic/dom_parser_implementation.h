@@ -20,9 +20,9 @@ static_assert(sizeof(open_container) == 64/8, "Open container must be 64 bits");
 class dom_parser_implementation final : public internal::dom_parser_implementation {
 public:
   /** Tape location of each open { or [ */
-  std::unique_ptr<open_container[]> open_containers{};
+  simdjson::internal::buffer_ptr<open_container> open_containers{};
   /** Whether each open container is a [ or { */
-  std::unique_ptr<bool[]> is_array{};
+  simdjson::internal::buffer_ptr<bool> is_array{};
   /** Buffer passed to stage 1 */
   const uint8_t *buf{};
   /** Length passed to stage 1 */
@@ -64,12 +64,24 @@ inline simdjson_warn_unused error_code dom_parser_implementation::set_capacity(s
   if(capacity > SIMDJSON_MAXSIZE_BYTES || capacity > SIZE_MAX - 63) { return CAPACITY; }
   // Stage 1 index output
   size_t rounded_capacity = SIMDJSON_ROUNDUP_N(capacity, 64);
+  size_t max_structures = 0;
+#if defined(SIMDJSON_USE_SAFECPP)
+  if (safecpp::add_overflow(rounded_capacity, size_t{9}, &max_structures)) {
+    return CAPACITY;
+  }
+  size_t struct_bytes = 0;
+  if (safecpp::mul_overflow(max_structures, sizeof(uint32_t), &struct_bytes)) {
+    return CAPACITY;
+  }
+  (void)struct_bytes;
+#else
   if(rounded_capacity + 9 < rounded_capacity) {
     return CAPACITY; // overflow, only happen on legacy 32-bit systems with very large capacity
   }
-  size_t max_structures = rounded_capacity + 9;
+  max_structures = rounded_capacity + 9;
   if(max_structures > SIZE_MAX / sizeof(uint32_t)) { return CAPACITY; }
-  structural_indexes.reset( new (std::nothrow) uint32_t[max_structures] );
+#endif
+  structural_indexes.reset( simdjson::internal::allocate_buffer<uint32_t>(max_structures) );
   if (!structural_indexes) { _capacity = 0; return MEMALLOC; }
   structural_indexes[0] = 0;
   n_structural_indexes = 0;
@@ -81,8 +93,8 @@ inline simdjson_warn_unused error_code dom_parser_implementation::set_capacity(s
 inline simdjson_warn_unused error_code dom_parser_implementation::set_max_depth(size_t max_depth) noexcept {
   if(max_depth == 0 || max_depth > SIMDJSON_MAX_DEPTH || max_depth > SIZE_MAX / sizeof(open_container)) { return CAPACITY; }
   // Stage 2 stacks
-  open_containers.reset(new (std::nothrow) open_container[max_depth]);
-  is_array.reset(new (std::nothrow) bool[max_depth]);
+  open_containers.reset(simdjson::internal::allocate_buffer<open_container>(max_depth));
+  is_array.reset(simdjson::internal::allocate_buffer<bool>(max_depth));
   if (!is_array || !open_containers) { _max_depth = 0; return MEMALLOC; }
 
   _max_depth = max_depth;

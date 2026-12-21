@@ -11,6 +11,7 @@
 #include "simdjson/portability.h"
 #include "simdjson/concepts.h"
 #include "simdjson/constevalutil.h"
+#include "simdjson/internal/rut_allocator.h"
 
 #if SIMDJSON_SUPPORTS_CHAR8_T
 #include <string>

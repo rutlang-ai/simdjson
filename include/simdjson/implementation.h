@@ -53,7 +53,11 @@ public:
    *
    * @return the name of the implementation, e.g. "haswell", "westmere", "arm64".
    */
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  virtual std::string_view name() const noexcept { return _name; }
+#else
   virtual std::string name() const { return std::string(_name); }
+#endif
 
   /**
    * The description of this implementation.
@@ -63,7 +67,11 @@ public:
    *
    * @return the description of the implementation, e.g. "Intel/AMD AVX2", "Intel/AMD SSE4.2", "ARM NEON".
    */
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  virtual std::string_view description() const noexcept { return _description; }
+#else
   virtual std::string description() const { return std::string(_description); }
+#endif
 
   /**
    * The instruction sets this implementation is compiled against
@@ -98,7 +106,12 @@ public:
     size_t capacity,
     size_t max_depth,
     std::unique_ptr<internal::dom_parser_implementation> &dst
-  ) const noexcept = 0;
+  ) const noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)capacity; (void)max_depth; (void)dst; SIMDJSON_SAFECPP_TRAP("pure virtual create_dom_parser_implementation"); }
+#else
+  = 0;
+#endif
 
   /**
    * @private For internal implementation use
@@ -113,7 +126,12 @@ public:
    * @param dst_len the number of bytes written. Output only.
    * @return the error code, or SUCCESS if there was no error.
    */
-  simdjson_warn_unused virtual error_code minify(const uint8_t *buf, size_t len, uint8_t *dst, size_t &dst_len) const noexcept = 0;
+  simdjson_warn_unused virtual error_code minify(const uint8_t *buf, size_t len, uint8_t *dst, size_t &dst_len) const noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)buf; (void)len; (void)dst; (void)dst_len; SIMDJSON_SAFECPP_TRAP("pure virtual minify"); }
+#else
+  = 0;
+#endif
 
 
   /**
@@ -125,7 +143,12 @@ public:
    * @param len the length of the string in bytes.
    * @return true if and only if the string is valid UTF-8.
    */
-  simdjson_warn_unused virtual bool validate_utf8(const char *buf, size_t len) const noexcept = 0;
+  simdjson_warn_unused virtual bool validate_utf8(const char *buf, size_t len) const noexcept
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  { (void)buf; (void)len; SIMDJSON_SAFECPP_TRAP("pure virtual validate_utf8"); }
+#else
+  = 0;
+#endif
 
 protected:
   /** @private Construct an implementation with the given name and description. For subclasses. */

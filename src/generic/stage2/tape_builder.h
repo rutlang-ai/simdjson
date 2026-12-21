@@ -213,7 +213,7 @@ template <bool UNPADDED>
 simdjson_warn_unused simdjson_inline error_code tape_builder_impl<UNPADDED>::visit_number(json_iterator &iter, const uint8_t *value) noexcept {
   iter.log_value("number");
   const uint8_t *num = value;
-  std::unique_ptr<uint8_t[]> copy{}; // keeps a padded copy of the tail alive when used
+  simdjson::internal::buffer_ptr<uint8_t> copy{}; // keeps a padded copy of the tail alive when used
   SIMDJSON_IF_CONSTEXPR (UNPADDED) {
     // numberparsing reads ahead in 8-byte blocks for floats
     // (is_made_of_eight_digits_fast reads up to 7 bytes past the digits), so a
@@ -224,7 +224,13 @@ simdjson_warn_unused simdjson_inline error_code tape_builder_impl<UNPADDED>::vis
     // (mirroring visit_root_number). This fires only for numbers near the end.
     if (simdjson_unlikely(*(iter.next_structural) + SIMDJSON_PADDING > iter.dom_parser.len)) {
       const size_t rl = iter.remaining_len(); // bytes from `value` to the end of the document
-      copy.reset(new (std::nothrow) uint8_t[rl + SIMDJSON_PADDING]);
+      size_t padded_len = 0;
+#if defined(SIMDJSON_USE_SAFECPP)
+      if (safecpp::add_overflow(rl, size_t{SIMDJSON_PADDING}, &padded_len)) { return CAPACITY; }
+#else
+      padded_len = rl + SIMDJSON_PADDING;
+#endif
+      copy.reset(simdjson::internal::allocate_buffer<uint8_t>(padded_len));
       if (copy.get() == nullptr) { return MEMALLOC; }
       std::memcpy(copy.get(), value, rl);
       std::memset(copy.get() + rl, ' ', SIMDJSON_PADDING);
@@ -271,7 +277,13 @@ simdjson_warn_unused simdjson_inline error_code tape_builder_impl<UNPADDED>::vis
   // In a stream, the input goes on with other documents: copy up to the next
   // structural only, not to the end of the batch.
   const size_t len = (std::min)(iter.remaining_len(), size_t(*iter.next_structural) - size_t(*(iter.next_structural - 1)));
-  std::unique_ptr<uint8_t[]>copy(new (std::nothrow) uint8_t[len + SIMDJSON_PADDING]);
+  size_t padded_len = 0;
+#if defined(SIMDJSON_USE_SAFECPP)
+  if (safecpp::add_overflow(len, size_t{SIMDJSON_PADDING}, &padded_len)) { return CAPACITY; }
+#else
+  padded_len = len + SIMDJSON_PADDING;
+#endif
+  simdjson::internal::buffer_ptr<uint8_t> copy(simdjson::internal::allocate_buffer<uint8_t>(padded_len));
   if (copy.get() == nullptr) { return MEMALLOC; }
   std::memcpy(copy.get(), value, len);
   std::memset(copy.get() + len, ' ', SIMDJSON_PADDING);

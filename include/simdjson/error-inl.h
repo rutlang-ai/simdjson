@@ -3,7 +3,7 @@
 
 #include "simdjson/error.h"
 
-#include <iostream>
+#include <ostream>
 
 namespace simdjson {
 

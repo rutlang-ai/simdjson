@@ -185,8 +185,13 @@ namespace internal {
  */
 class detect_best_supported_implementation_on_first_use final : public implementation {
 public:
+#ifdef SIMDJSON_RUT_ALLOCATOR
+  std::string_view name() const noexcept final { return set_best()->name(); }
+  std::string_view description() const noexcept final { return set_best()->description(); }
+#else
   std::string name() const noexcept final { return set_best()->name(); }
   std::string description() const noexcept final { return set_best()->description(); }
+#endif
   uint32_t required_instruction_sets() const noexcept final { return set_best()->required_instruction_sets(); }
   simdjson_warn_unused error_code create_dom_parser_implementation(
     size_t capacity,

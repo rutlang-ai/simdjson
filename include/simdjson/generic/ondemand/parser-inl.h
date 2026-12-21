@@ -27,13 +27,27 @@ simdjson_warn_unused simdjson_inline error_code parser::allocate(size_t new_capa
 
   // string_capacity copied from document::allocate
   _capacity = 0;
+  size_t string_capacity = 0;
+#if defined(SIMDJSON_USE_SAFECPP)
+  size_t scaled = 0;
+  size_t with_padding = 0;
+  if (safecpp::mul_overflow(size_t{5}, new_capacity / 3, &scaled) ||
+      safecpp::add_overflow(scaled, size_t{SIMDJSON_PADDING}, &with_padding) ||
+      with_padding > SIZE_MAX - 63) {
+    return CAPACITY;
+  }
+  string_capacity = SIMDJSON_ROUNDUP_N(with_padding, 64);
+#else
   if(5 * (new_capacity / 3) + SIMDJSON_PADDING < SIMDJSON_PADDING) {
     return CAPACITY; // overflow, only happen on legacy 32-bit systems with very large capacity
   }
-  size_t string_capacity = SIMDJSON_ROUNDUP_N(5 * (new_capacity / 3) + SIMDJSON_PADDING, 64);
-  string_buf.reset(new (std::nothrow) uint8_t[string_capacity]);
+  string_capacity = SIMDJSON_ROUNDUP_N(5 * (new_capacity / 3) + SIMDJSON_PADDING, 64);
+#endif
+  string_buf.reset(simdjson::internal::allocate_buffer<uint8_t>(string_capacity));
+  if (!string_buf) { return MEMALLOC; }
 #if SIMDJSON_DEVELOPMENT_CHECKS
-  start_positions.reset(new (std::nothrow) token_position[new_max_depth]);
+  start_positions.reset(simdjson::internal::allocate_buffer<token_position>(new_max_depth));
+  if (!start_positions) { return MEMALLOC; }
 #endif
   if (implementation) {
     SIMDJSON_TRY( implementation->set_capacity(new_capacity) );
