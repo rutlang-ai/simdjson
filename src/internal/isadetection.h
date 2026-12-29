@@ -177,7 +177,7 @@ static inline void cpuid(uint32_t *eax, uint32_t *ebx, uint32_t *ecx,
   uint32_t level = *eax;
   __get_cpuid(level, eax, ebx, ecx, edx);
 #else
-  uint32_t a = *eax, b, c = *ecx, d;
+  uint32_t a = *eax, b = 0, c = *ecx, d = 0;
   asm volatile("cpuid\n\t" : "+a"(a), "=b"(b), "+c"(c), "=d"(d));
   *eax = a;
   *ebx = b;
@@ -193,14 +193,14 @@ static inline uint64_t xgetbv() {
 #elif defined(__FILC__)
   return zxgetbv();
 #else
-  uint32_t xcr0_lo, xcr0_hi;
+  uint32_t xcr0_lo = 0, xcr0_hi = 0;
   asm volatile("xgetbv\n\t" : "=a" (xcr0_lo), "=d" (xcr0_hi) : "c" (0));
   return xcr0_lo | (uint64_t(xcr0_hi) << 32);
 #endif
 }
 
 static inline uint32_t detect_supported_architectures() {
-  uint32_t eax, ebx, ecx, edx;
+  uint32_t eax = 0, ebx = 0, ecx = 0, edx = 0;
   uint32_t host_isa = 0x0;
 
   // EBX for EAX=0x1

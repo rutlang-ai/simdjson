@@ -988,7 +988,7 @@ This mirrors the contract of the previous grisu2() entry point.
 */
 inline void dragonbox(char *buf, int &len, int &decimal_exponent,
                       double value) {
-  std::uint64_t bits;
+  std::uint64_t bits = 0;
   std::memcpy(&bits, &value, sizeof(bits));
   const std::uint64_t binary_significand =
       bits & ((std::uint64_t(1) << significand_bits) - 1);

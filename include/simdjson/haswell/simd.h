@@ -80,7 +80,9 @@ namespace simd {
     static simdjson_inline simd8<T> splat(T _value) { return _mm256_set1_epi8(_value); }
     static simdjson_inline simd8<T> zero() { return _mm256_setzero_si256(); }
     static simdjson_inline simd8<T> load(const T values[32]) {
-      return _mm256_loadu_si256(reinterpret_cast<const __m256i *>(values));
+      __m256i v = _mm256_setzero_si256();
+      std::memcpy(&v, values, sizeof(v));
+      return v;
     }
     // Repeat 16 values as many times as necessary (usually for lookup tables)
     static simdjson_inline simd8<T> repeat_16(
@@ -99,7 +101,10 @@ namespace simd {
     simdjson_inline base8_numeric(const __m256i _value) : base8<T>(_value) {}
 
     // Store to array
-    simdjson_inline void store(T dst[32]) const { return _mm256_storeu_si256(reinterpret_cast<__m256i *>(dst), *this); }
+    simdjson_inline void store(T dst[32]) const {
+      __m256i v = *this;
+      std::memcpy(dst, &v, sizeof(v));
+    }
 
     // Addition/subtraction are the same for signed and unsigned
     simdjson_inline simd8<T> operator+(const simd8<T> other) const { return _mm256_add_epi8(*this, other); }
@@ -152,10 +157,12 @@ namespace simd {
 
       // then load the corresponding mask
       // could be done with _mm256_loadu2_m128i but many standard libraries omit this intrinsic.
-      __m256i v256 = _mm256_castsi128_si256(
-        _mm_loadu_si128(reinterpret_cast<const __m128i *>(pshufb_combine_table + pop1 * 8)));
-      __m256i compactmask = _mm256_insertf128_si256(v256,
-         _mm_loadu_si128(reinterpret_cast<const __m128i *>(pshufb_combine_table + pop3 * 8)), 1);
+      __m128i c1 = _mm_setzero_si128();
+      __m128i c3 = _mm_setzero_si128();
+      std::memcpy(&c1, pshufb_combine_table + pop1 * 8, sizeof(c1));
+      std::memcpy(&c3, pshufb_combine_table + pop3 * 8, sizeof(c3));
+      __m256i v256 = _mm256_castsi128_si256(c1);
+      __m256i compactmask = _mm256_insertf128_si256(v256, c3, 1);
       __m256i almostthere =  _mm256_shuffle_epi8(pruned, compactmask);
       // We just need to write out the result.
       // This is the tricky bit that is hard to do
@@ -164,9 +171,9 @@ namespace simd {
       // the two 128-bit lanes with an offset.
       __m128i v128;
       v128 = _mm256_castsi256_si128(almostthere);
-      _mm_storeu_si128( reinterpret_cast<__m128i *>(output), v128);
+      std::memcpy(output, &v128, sizeof(v128));
       v128 = _mm256_extractf128_si256(almostthere, 1);
-      _mm_storeu_si128( reinterpret_cast<__m128i *>(output + 16 - count_ones(mask & 0xFFFF)), v128);
+      std::memcpy(output + 16 - count_ones(mask & 0xFFFF), &v128, sizeof(v128));
     }
 
     template<typename L>

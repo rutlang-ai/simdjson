@@ -36,7 +36,7 @@ namespace {
 // The real_exponent needs to be in [0, 2046] (technically real_exponent = 2047 would be acceptable).
 // The mantissa should be in [0,1<<53). The bit at index (1ULL << 52) while be zeroed.
 simdjson_inline double to_double(uint64_t mantissa, uint64_t real_exponent, bool negative) {
-    double d;
+    double d = 0.0;
     mantissa &= ~(1ULL << 52);
     mantissa |= real_exponent << 52;
     mantissa |= ((static_cast<uint64_t>(negative)) << 63);
@@ -48,7 +48,7 @@ simdjson_inline double to_double(uint64_t mantissa, uint64_t real_exponent, bool
 // The real_exponent needs to be in [0, 254] (technically real_exponent = 255 would be acceptable).
 // The mantissa should be in [0,1<<24). The bit at index (1U << 23) will be zeroed.
 simdjson_inline float to_float(uint32_t mantissa, uint32_t real_exponent, bool negative) {
-    float f;
+    float f = 0.0f;
     mantissa &= ~(uint32_t(1) << 23);
     mantissa |= real_exponent << 23;
     mantissa |= ((static_cast<uint32_t>(negative)) << 31);
@@ -576,7 +576,7 @@ static bool parse_float_fallback(const uint8_t *ptr, float *outFloat) {
 // at a glance, it looks better than Mula's
 // http://0x80.pl/articles/swar-digits-validate.html
 simdjson_inline bool is_made_of_eight_digits_fast(const uint8_t *chars) {
-  uint64_t val;
+  uint64_t val = 0;
   // this can read up to 7 bytes beyond the buffer size, but we require
   // SIMDJSON_PADDING of padding
   static_assert(7 <= SIMDJSON_PADDING, "SIMDJSON_PADDING must be bigger than 7");
@@ -595,7 +595,7 @@ simdjson_inline bool is_made_of_eight_digits_fast(const uint8_t *chars) {
 // time; taking four of them at once is what makes the tail of a long fraction
 // cheap. Adapted from fast_float, credit @aqrit.
 simdjson_inline bool is_made_of_four_digits_fast(const uint8_t *chars) {
-  uint32_t val;
+  uint32_t val = 0;
   // Reads up to 3 bytes beyond the digits, which SIMDJSON_PADDING covers.
   static_assert(3 <= SIMDJSON_PADDING, "SIMDJSON_PADDING must be bigger than 3");
   std::memcpy(&val, chars, 4);
@@ -605,7 +605,7 @@ simdjson_inline bool is_made_of_four_digits_fast(const uint8_t *chars) {
 // Only call this when is_made_of_four_digits_fast() says the four characters are
 // digits. Little-endian: guarded by SIMDJSON_SWAR_NUMBER_PARSING.
 simdjson_inline uint32_t parse_four_digits_unrolled(const uint8_t *chars) {
-  uint32_t val;
+  uint32_t val = 0;
   std::memcpy(&val, chars, 4);
   val -= 0x30303030;
   val = (val * 10) + (val >> 8);
@@ -812,7 +812,7 @@ simdjson_warn_unused simdjson_inline error_code write_float(const uint8_t *const
     // reference to it, it would force it to be stored in memory, preventing the compiler from
     // picking it apart and putting into registers. i.e. if we pass it as reference,
     // it gets slow.
-    double d;
+    double d = 0.0;
     error_code error = slow_float_parsing(src, &d);
     writer.append_double(d);
     return error;
@@ -836,7 +836,7 @@ simdjson_warn_unused simdjson_inline error_code write_float(const uint8_t *const
       return INVALID_NUMBER(src);
     }
   }
-  double d;
+  double d = 0.0;
   if (!compute_float_64(exponent, i, negative, d)) {
     // we are almost never going to get here.
     if (!parse_float_fallback(src, &d)) { return INVALID_NUMBER(src); }
@@ -1348,7 +1348,7 @@ simdjson_unused simdjson_inline simdjson_result<double> parse_double(const uint8
   //
   uint64_t i = 0;
   const uint8_t *p = src;
-  bool leading_zero;
+  bool leading_zero = false;
   parse_float_integer_digits(p, i, leading_zero);
   // no integer digits, or 0123 (zero must be solo)
   if ( p == src ) {
@@ -1439,7 +1439,7 @@ simdjson_unused simdjson_inline simdjson_result<float> parse_float(const uint8_t
   //
   uint64_t i = 0;
   const uint8_t *p = src;
-  bool leading_zero;
+  bool leading_zero = false;
   parse_float_integer_digits(p, i, leading_zero);
   // no integer digits, or 0123 (zero must be solo)
   if ( p == src ) {
@@ -1665,7 +1665,7 @@ simdjson_unused simdjson_inline simdjson_result<double> parse_double_in_string(c
   //
   uint64_t i = 0;
   const uint8_t *p = src;
-  bool leading_zero;
+  bool leading_zero = false;
   parse_float_integer_digits(p, i, leading_zero);
   // no integer digits, or 0123 (zero must be solo)
   if ( p == src ) {
@@ -1758,7 +1758,7 @@ simdjson_unused simdjson_inline simdjson_result<float> parse_float_in_string(con
   //
   uint64_t i = 0;
   const uint8_t *p = src;
-  bool leading_zero;
+  bool leading_zero = false;
   parse_float_integer_digits(p, i, leading_zero);
   // no integer digits, or 0123 (zero must be solo)
   if ( p == src ) {

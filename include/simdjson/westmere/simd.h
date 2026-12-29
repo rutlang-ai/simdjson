@@ -74,7 +74,9 @@ namespace simd {
     static simdjson_inline simd8<T> splat(T _value) { return _mm_set1_epi8(_value); }
     static simdjson_inline simd8<T> zero() { return _mm_setzero_si128(); }
     static simdjson_inline simd8<T> load(const T values[16]) {
-      return _mm_loadu_si128(reinterpret_cast<const __m128i *>(values));
+      __m128i v = _mm_setzero_si128();
+      std::memcpy(&v, values, sizeof(v));
+      return v;
     }
     // Repeat 16 values as many times as necessary (usually for lookup tables)
     static simdjson_inline simd8<T> repeat_16(
@@ -91,7 +93,10 @@ namespace simd {
     simdjson_inline base8_numeric(const __m128i _value) : base8<T>(_value) {}
 
     // Store to array
-    simdjson_inline void store(T dst[16]) const { return _mm_storeu_si128(reinterpret_cast<__m128i *>(dst), *this); }
+    simdjson_inline void store(T dst[16]) const {
+      __m128i v = *this;
+      std::memcpy(dst, &v, sizeof(v));
+    }
 
     // Override to distinguish from bool version
     simdjson_inline simd8<T> operator~() const { return *this ^ 0xFFu; }
@@ -140,10 +145,10 @@ namespace simd {
       // only the first pop1 bytes from the first 8 bytes, and then
       // it fills in with the bytes from the second 8 bytes + some filling
       // at the end.
-      __m128i compactmask =
-      _mm_loadu_si128(reinterpret_cast<const __m128i *>(pshufb_combine_table + pop1 * 8));
+      __m128i compactmask = _mm_setzero_si128();
+      std::memcpy(&compactmask, pshufb_combine_table + pop1 * 8, sizeof(compactmask));
       __m128i answer = _mm_shuffle_epi8(pruned, compactmask);
-      _mm_storeu_si128(reinterpret_cast<__m128i *>(output), answer);
+      std::memcpy(output, &answer, sizeof(answer));
     }
 
     template<typename L>
