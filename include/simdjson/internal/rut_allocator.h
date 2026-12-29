@@ -44,6 +44,7 @@ template<class T> inline T *allocate_buffer(size_t count) noexcept {
   void *storage = simdjson_rut_allocate(bytes, alignof(T));
   return storage ? ::new (storage) T[count] : nullptr;
 #else
+  (void)bytes;
   return new (std::nothrow) T[count];
 #endif
 }
