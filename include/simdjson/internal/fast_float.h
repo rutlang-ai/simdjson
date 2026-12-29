@@ -1783,7 +1783,7 @@ read8_to_u64(UC const *chars) {
     }
     return val;
   }
-  uint64_t val;
+  uint64_t val = 0;
   ::memcpy(&val, chars, sizeof(uint64_t));
 #if SIMDJSON_FASTFLOAT_IS_BIG_ENDIAN == 1
   // Need to read as-if the number was in little-endian order.
@@ -1804,7 +1804,7 @@ read4_to_u32(UC const *chars) {
     }
     return val;
   }
-  uint32_t val;
+  uint32_t val = 0;
   ::memcpy(&val, chars, sizeof(uint32_t));
 #if SIMDJSON_FASTFLOAT_IS_BIG_ENDIAN == 1
   val = byteswap_32(val);
@@ -3747,7 +3747,7 @@ inline SIMDJSON_FASTFLOAT_CONSTEXPR20 bool small_add_from(stackvec<size> &vec, l
                                                  size_t start) noexcept {
   size_t index = start;
   limb carry = y;
-  bool overflow;
+  bool overflow = false;
   while (carry != 0 && index < vec.len()) {
     vec[index] = scalar_add(vec[index], carry, overflow);
     carry = limb(overflow);
@@ -4290,7 +4290,7 @@ round_down(adjusted_mantissa &am, int32_t shift) noexcept {
 template <typename UC>
 simdjson_fastfloat_really_inline SIMDJSON_FASTFLOAT_CONSTEXPR20 void
 skip_zeros(UC const *&first, UC const *last) noexcept {
-  uint64_t val;
+  uint64_t val = 0;
   while (!cpp20_and_in_constexpr() &&
          std::distance(first, last) >= int_cmp_len<UC>()) {
     ::memcpy(&val, first, sizeof(uint64_t));
@@ -4313,7 +4313,7 @@ template <typename UC>
 simdjson_fastfloat_really_inline SIMDJSON_FASTFLOAT_CONSTEXPR20 bool
 is_truncated(UC const *first, UC const *last) noexcept {
   // do 8-bit optimizations, can just compare to 8 literal 0s.
-  uint64_t val;
+  uint64_t val = 0;
   while (!cpp20_and_in_constexpr() &&
          std::distance(first, last) >= int_cmp_len<UC>()) {
     ::memcpy(&val, first, sizeof(uint64_t));
@@ -4461,7 +4461,7 @@ inline SIMDJSON_FASTFLOAT_CONSTEXPR20 adjusted_mantissa
 positive_digit_comp(bigint &bigmant, int32_t exponent) noexcept {
   SIMDJSON_FASTFLOAT_ASSERT(bigmant.pow10(uint32_t(exponent)));
   adjusted_mantissa answer;
-  bool truncated;
+  bool truncated = false;
   answer.mantissa = bigmant.hi64(truncated);
   int bias = binary_format<T>::mantissa_explicit_bits() -
              binary_format<T>::minimum_exponent();
@@ -4496,7 +4496,7 @@ inline SIMDJSON_FASTFLOAT_CONSTEXPR20 adjusted_mantissa negative_digit_comp(
   // -Wnoexcept-type.
   round<T>(am_b,
            [](adjusted_mantissa &a, int32_t shift) { round_down(a, shift); });
-  T b;
+  T b{};
   to_float(false, am_b, b);
   adjusted_mantissa theor = to_extended_halfway(b);
   bigint theor_digits(theor.mantissa);
@@ -4987,7 +4987,7 @@ template <typename T>
 SIMDJSON_FASTFLOAT_CONSTEXPR20
     typename std::enable_if<is_supported_float_type<T>::value, T>::type
     integer_times_pow10(uint64_t mantissa, int decimal_exponent) noexcept {
-  T value;
+  T value{};
   if (clinger_fast_path_impl(mantissa, decimal_exponent, false, value))
     return value;
 
@@ -5004,7 +5004,7 @@ SIMDJSON_FASTFLOAT_CONSTEXPR20
   const bool is_negative = mantissa < 0;
   const uint64_t m = static_cast<uint64_t>(is_negative ? -mantissa : mantissa);
 
-  T value;
+  T value{};
   if (clinger_fast_path_impl(m, decimal_exponent, is_negative, value))
     return value;
 

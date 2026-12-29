@@ -1,0 +1,80 @@
+name: SafeCpp CI
+
+on:
+  pull_request:
+    branches: [safecpp]
+  push:
+    branches: [safecpp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safecpp-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  safecpp:
+    name: Build, verify & safecpp check (Clang 23)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Checkout safecpp
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: rutlang-ai/safecpp
+          ref: a5261b430a15f6ca2bd5f40cba48eeeac6e2e8b2
+          path: .safecpp
+          persist-credentials: false
+
+      - name: Install Clang 23 and LLVM 23
+        run: |
+          key="$RUNNER_TEMP/llvm.asc"
+          curl -fsSL --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key -o "$key"
+          fingerprint=$(gpg --show-keys --with-colons "$key" | awk -F: '$1 == "fpr" {print $10; exit}')
+          test "$fingerprint" = 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+          sudo install -m 0644 "$key" /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            clang-23 llvm-23-dev libclang-23-dev libclang-cpp23-dev ninja-build
+
+      - name: Build safecpp Clang plugin
+        run: |
+          cmake -S .safecpp -B .safecpp/build-plugin -G Ninja \
+            -DCMAKE_C_COMPILER=clang-23 -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DLLVM_DIR=/usr/lib/llvm-23/lib/cmake/llvm \
+            -DClang_DIR=/usr/lib/llvm-23/lib/cmake/clang \
+            -DSAFECPP_BUILD_CLANG_PLUGIN=ON -DSAFECPP_BUILD_TESTS=OFF
+          cmake --build .safecpp/build-plugin --target safecpp_clang_plugin -j "$(nproc)"
+
+      - name: Build simdjson and check zero C++ runtime deps
+        run: |
+          mkdir -p build
+          clang++-23 -std=c++23 -O2 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
+            -fno-unwind-tables -fno-asynchronous-unwind-tables \
+            -DSIMDJSON_EXCEPTIONS=0 -DSIMDJSON_RUT_ALLOCATOR=1 -DSIMDJSON_USE_SAFECPP=1 \
+            -Iinclude -Isrc -isystem .safecpp/include \
+            -c src/simdjson.cpp -o build/simdjson.o
+          if nm -u build/simdjson.o | grep -E '__cxa|__gxx|_ZSt|_Znw'; then
+            echo "Unexpected C++ runtime symbols in simdjson.o" >&2
+            exit 1
+          fi
+
+      - name: Run safecpp check
+        run: |
+          .safecpp/scripts/safecpp check \
+            --clang clang++-23 \
+            --plugin .safecpp/build-plugin/safecpp_plugin.so \
+            --checks cfg,borrow,allocator,init,reset,lifetime,shard,sensitive,cstring,crypto \
+            src/simdjson.cpp \
+            -- \
+            -std=c++23 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
+            -DSIMDJSON_EXCEPTIONS=0 -DSIMDJSON_RUT_ALLOCATOR=1 -DSIMDJSON_USE_SAFECPP=1 \
+            -Iinclude -Isrc

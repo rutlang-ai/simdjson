@@ -19,8 +19,9 @@ static simdjson_inline uint32_t parse_eight_digits_unrolled(const uint8_t *chars
   const __m128i mul_1_100 = _mm_setr_epi16(100, 1, 100, 1, 100, 1, 100, 1);
   const __m128i mul_1_10000 =
       _mm_setr_epi16(10000, 1, 10000, 1, 10000, 1, 10000, 1);
-  const __m128i input = _mm_sub_epi8(
-      _mm_loadu_si128(reinterpret_cast<const __m128i *>(chars)), ascii0);
+  __m128i raw_chars = _mm_setzero_si128();
+  std::memcpy(&raw_chars, chars, sizeof(raw_chars));
+  const __m128i input = _mm_sub_epi8(raw_chars, ascii0);
   const __m128i t1 = _mm_maddubs_epi16(input, mul_1_10);
   const __m128i t2 = _mm_madd_epi16(t1, mul_1_100);
   const __m128i t3 = _mm_packus_epi32(t2, t2);
